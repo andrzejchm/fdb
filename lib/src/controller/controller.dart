@@ -8,11 +8,18 @@ import 'package:fdb/src/controller/session.dart';
 import 'package:fdb/src/controller/controller_context.dart';
 import 'package:fdb/src/controller/controller_request.dart';
 import 'package:fdb/src/controller/controller_transport.dart';
+import 'package:fdb/src/controller/internal_entrypoints.dart';
+import 'package:fdb/src/controller/log_collector.dart';
 import 'package:fdb/src/controller/log_collector_manager.dart';
 import 'package:fdb/src/controller/vm_service/vm_service.dart';
 import 'package:fdb/src/controller/process_utils.dart';
 
 Future<void> runController(List<String> args) async {
+  if (args.isNotEmpty && args.first == internalLogCollectorFlag) {
+    await runLogCollector(args.sublist(1));
+    return;
+  }
+
   final config = _parseArgs(args);
   if (config == null) {
     stderr.writeln('Missing required controller arguments.');
