@@ -72,6 +72,7 @@ Before developing or refactoring fdb code, read [`CODE-STYLE.md`](CODE-STYLE.md)
 - `task smoke` — full end-to-end test of all commands.
 - `task test:<command>` — individual command test.
 - `task analyze` — lint + format check.
+- After editing `lib/skill/*.md`, run `task skill:bundle` to regenerate `lib/core/commands/skill/bundled_skills.dart`; `dart test` fails until you do.
 
 **Full details**: [TESTING.md](TESTING.md)
 

@@ -30,6 +30,7 @@ Copy and track progress:
 - [ ] Pre-release verification (analyze, unit tests, smoke tests)
 - [ ] Determine version bump type (major / minor / patch)
 - [ ] Update version in all 11 files (lockstep): constants.dart, pubspec.yaml, fdb_helper/pubspec.yaml, fdb_helper/lib/src/version.dart, lib/skill/SKILL.md (2 changes: fdb version + fdb_helper version in setup snippet), CHANGELOG.md, fdb_helper/CHANGELOG.md, README.md, example/example.md, doc/README.agents.md (fdb_helper version in snippets)
+- [ ] Run `task skill:bundle` (SKILL.md changed)
 - [ ] Verify no stale OLD_VERSION references remain (grep check)
 - [ ] Commit: `chore: bump version to X.Y.Z`
 - [ ] Tag: `git tag vX.Y.Z`
@@ -75,6 +76,8 @@ fdb and fdb_helper are versioned in **lockstep** — always bump both to the sam
 | 9 | `doc/README.agents.md` | `fdb_helper: ^X.Y.Z` in the dev_dependencies snippet |
 | 10 | `lib/skill/SKILL.md` | `fdb_helper: ^X.Y.Z` in the setup snippet (same file as #4, two separate changes) |
 | 11 | `packages/fdb_helper/lib/src/version.dart` | `const fdbHelperVersion = 'X.Y.Z';` (`test/version_test.dart` fails if it differs from `packages/fdb_helper/pubspec.yaml`) |
+
+After editing `lib/skill/SKILL.md`, run `task skill:bundle` to regenerate `lib/core/commands/skill/bundled_skills.dart` (`test/skill_test.dart` fails until you do).
 
 ### CHANGELOG.md format
 

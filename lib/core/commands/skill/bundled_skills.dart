@@ -1,3 +1,5 @@
+// GENERATED FILE. Do not edit by hand: run `task skill:bundle` after editing lib/skill/*.md.
+
 /// Embedded copies of `lib/skill/*.md` for standalone AOT builds (`dart install` / `dart compile exe`)
 /// where package source files are not present on disk.
 const Map<String, String> bundledSkillFiles = <String, String>{

@@ -15,12 +15,17 @@ void main() {
           if (entity.path.endsWith('.md')) entity.uri.pathSegments.last: entity.readAsStringSync(),
       };
 
-      expect(bundledSkillFiles.keys.toSet(), diskFiles.keys.toSet());
+      const fix = 'Run `task skill:bundle` (or `dart run bin/generate_bundled_skills.dart`) to regenerate it.';
+      expect(
+        bundledSkillFiles.keys.toSet(),
+        diskFiles.keys.toSet(),
+        reason: 'bundled_skills.dart must list every lib/skill/*.md file. $fix',
+      );
       for (final entry in diskFiles.entries) {
         expect(
           bundledSkillFiles[entry.key],
           entry.value,
-          reason: 'Bundled content for ${entry.key} must match lib/skill/${entry.key}',
+          reason: 'Bundled content for ${entry.key} must match lib/skill/${entry.key}. $fix',
         );
       }
     });
