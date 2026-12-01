@@ -6,9 +6,9 @@ vars:
   # `dart <file>`, not `dart run <file>`: tasks run in the test app, and `dart run`
   # would run that app's native-asset build hooks and print "Running build hooks..."
   # to stderr before fdb's output.
-  FDB: 'env PATH="$HOME/fvm/versions/3.44.0/bin:$PATH" dart {{.ROOT_DIR}}/bin/fdb.dart'
+  FDB: 'env PATH="$HOME/fvm/versions/3.47.5/bin:$PATH" dart {{.ROOT_DIR}}/bin/fdb.dart'
   FLUTTER:
-    sh: 'if [ -x "$HOME/fvm/versions/3.44.0/bin/flutter" ]; then printf "%s" "$HOME/fvm/versions/3.44.0/bin/flutter"; elif command -v flutter >/dev/null 2>&1; then command -v flutter; else printf "%s" "flutter"; fi'
+    sh: 'if [ -x "$HOME/fvm/versions/3.47.5/bin/flutter" ]; then printf "%s" "$HOME/fvm/versions/3.47.5/bin/flutter"; elif command -v flutter >/dev/null 2>&1; then command -v flutter; else printf "%s" "flutter"; fi'
   TEST_APP: '{{.ROOT_DIR}}/example/test_app'
 
 tasks:
@@ -19,10 +19,8 @@ tasks:
     desc: Install dependencies and prepare the test app
     cmds:
       - dart pub get
-      - cmd: '{{.FLUTTER}} pub get'
-        dir: 'packages/fdb_helper'
-      - cmd: '{{.FLUTTER}} pub get'
-        dir: '{{.TEST_APP}}'
+      - cd packages/fdb_helper && {{.FLUTTER}} pub get
+      - cd "{{.TEST_APP}}" && {{.FLUTTER}} pub get
 
   # ---------------------------------------------------------------------------
   # Device detection
@@ -3275,16 +3273,20 @@ tasks:
         fi
 
         echo "==> [simulator] defaults no bundle-id (expect error)"
+        # Without --bundle-id, fdb falls back to the session's app_id.txt, so
+        # point it at an empty session dir to reach the missing-bundle-id error.
+        EMPTY_SESSION_DIR="$(mktemp -d)"
         set +e
-        OUTPUT=$({{.FDB}} simulator defaults read 2>&1)
+        OUTPUT=$({{.FDB}} --session-dir "$EMPTY_SESSION_DIR" simulator defaults read 2>&1)
         EXIT_CODE=$?
         set -e
+        rm -rf "$EMPTY_SESSION_DIR"
         echo "$OUTPUT"
         if [ $EXIT_CODE -eq 0 ]; then
           echo "FAIL: fdb simulator defaults read with no bundle-id should have failed" >&2
           exit 1
         fi
-        if echo "$OUTPUT" | grep -q "ERROR:"; then
+        if echo "$OUTPUT" | grep -q "ERROR: No bundle ID. Pass --bundle-id"; then
           echo "PASS: fdb simulator defaults no bundle-id rejected"
         else
           echo "FAIL: fdb simulator defaults no bundle-id — expected ERROR:" >&2
@@ -3295,7 +3297,8 @@ tasks:
         # push — requires app running with correct bundle ID
         # ---------------------------------------------------------------
         echo "==> [simulator] push — foreground delivery"
-        PUSH_PAYLOAD=$(mktemp /tmp/fdb_smoke_push.XXXXXX.apns)
+        PUSH_DIR="$(mktemp -d)"
+        PUSH_PAYLOAD="$PUSH_DIR/push.apns"
         cat > "$PUSH_PAYLOAD" <<'APNS'
         {
           "aps": {
@@ -3310,7 +3313,7 @@ tasks:
         APNS
         OUTPUT=$({{.FDB}} simulator push --bundle-id "{{.BUNDLE_ID}}" "$PUSH_PAYLOAD" 2>&1)
         EXIT_CODE=$?
-        rm -f "$PUSH_PAYLOAD"
+        rm -rf "$PUSH_DIR"
         echo "$OUTPUT"
         if [ $EXIT_CODE -ne 0 ]; then
           echo "FAIL: fdb simulator push exited with code $EXIT_CODE" >&2
@@ -5449,8 +5452,7 @@ tasks:
     desc: "Run unit tests for fdb and fdb_helper"
     cmds:
       - dart test
-      - cmd: '{{.FLUTTER}} test --reporter failures-only'
-        dir: 'packages/fdb_helper'
+      - cd packages/fdb_helper && {{.FLUTTER}} test --reporter failures-only
 
   # ---------------------------------------------------------------------------
   # Comprehensive local verification (format → fix → analyze → test)

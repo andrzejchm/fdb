@@ -18,7 +18,7 @@ to another Flutter SDK root if needed. The app must have `fdb_helper` wired up.
 
 ```bash
 cd example/test_app
-export PATH="${FLUTTER_SDK:-$HOME/fvm/versions/3.44.0}/bin:$PATH"
+export PATH="${FLUTTER_SDK:-$HOME/fvm/versions/3.47.5}/bin:$PATH"
 dart ../../bin/fdb.dart status   # must print RUNNING=true
 ```
 
@@ -48,7 +48,7 @@ leaves the foreground, which can tear down the Flutter UI isolate and its helper
 extensions. This is the existing system-back behavior, not a describe failure.
 
 ```bash
-export PATH="${FLUTTER_SDK:-$HOME/fvm/versions/3.44.0}/bin:$PATH"
+export PATH="${FLUTTER_SDK:-$HOME/fvm/versions/3.47.5}/bin:$PATH"
 dart ../../bin/fdb.dart launch --device <device_id>
 dart ../../bin/fdb.dart describe
 ```
