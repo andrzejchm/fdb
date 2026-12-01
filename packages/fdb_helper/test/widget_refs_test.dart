@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fdb_helper/src/handlers/input_handler.dart';
 import 'package:fdb_helper/src/handlers/tap_handler.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
