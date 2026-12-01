@@ -1,3 +1,9 @@
+## 1.15.2
+
+### Fixes
+- fdb now works as a standalone binary installed with `dart install` or run with `dart run fdb@`. Before, `fdb skill` failed because the skill docs weren't on disk, the background log collector didn't start, and `fdb launch` couldn't start the session controller unless `fdb-controller` was on `PATH`. The skill docs are now bundled into the binary, and the `fdb` and `fdb-controller` binaries start the controller and log collector themselves. Contributed by @sigurdm.
+- Only binaries named `fdb` or `fdb-controller` re-run themselves to start the controller and log collector. Other programs that embed fdb core start `fdb-controller` from `PATH` and skip the log collector with a warning, as before.
+
 ## 1.15.1
 
 ### Security

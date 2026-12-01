@@ -1,3 +1,7 @@
+## 1.15.2
+
+- No functional changes. Ignores the Flutter 3.50 deprecation warnings for the material and cupertino library imports. Version matches fdb 1.15.2.
+
 ## 1.15.1
 
 - No functional changes. Version matches the fdb 1.15.1 security release.
