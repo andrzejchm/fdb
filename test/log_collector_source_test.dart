@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fdb/src/controller/internal_entrypoints.dart';
+import 'package:fdb/src/controller/log_collector_manager.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -144,10 +146,14 @@ void main() {
       final logPath = '${sessionDir.path}/logs.txt';
       final pidPath = '${sessionDir.path}/collector.pid';
       final sourcePath = '${tempDir.path}/collector.dart';
-      final delayedFlushSource = File(_collectorEntrypointPath()).readAsStringSync().replaceFirst(
-            'await logSink.flush();',
-            'await Future<void>.delayed(const Duration(milliseconds: 50));\n    await logSink.flush();',
-          );
+      final delayedFlushSource = '''
+${File(_collectorLibraryPath()).readAsStringSync().replaceFirst(
+                'await logSink.flush();',
+                'await Future<void>.delayed(const Duration(milliseconds: 50));\n    await logSink.flush();',
+              )}
+
+Future<void> main(List<String> args) => runLogCollector(args);
+''';
       await File(sourcePath).writeAsString(delayedFlushSource);
 
       final allowClose = Completer<void>();
@@ -255,6 +261,41 @@ void main() {
 
       expect(stdoutLines.single, 'STARTED=true');
     });
+
+    test('resolveLaunchCommand re-invokes standalone executable with internal flag in AOT mode', () async {
+      final manager = LogCollectorManager(logWarning: (_) {});
+
+      final standaloneCmd = await manager.resolveLaunchCommand(
+        'ws://127.0.0.1:8181/ws',
+        logPath: '/tmp/.fdb/logs.txt',
+        pidPath: '/tmp/.fdb/log_collector.pid',
+        resolvedExecutable: '/home/user/.dart/bin/fdb',
+        scriptUri: Uri.file('/home/user/.dart/bin/fdb'),
+        allowPackageLookup: false,
+      );
+
+      expect(standaloneCmd, isNotNull);
+      expect(standaloneCmd!.executable, '/home/user/.dart/bin/fdb');
+      expect(standaloneCmd.arguments, [
+        internalLogCollectorFlag,
+        'ws://127.0.0.1:8181/ws',
+        '/tmp/.fdb/logs.txt',
+        '/tmp/.fdb/log_collector.pid',
+      ]);
+
+      final controllerBinaryCmd = await manager.resolveLaunchCommand(
+        'ws://127.0.0.1:8181/ws',
+        logPath: '/tmp/.fdb/logs.txt',
+        pidPath: '/tmp/.fdb/log_collector.pid',
+        resolvedExecutable: '/home/user/.dart/bin/fdb-controller',
+        scriptUri: Uri.file('/home/user/.dart/bin/fdb-controller'),
+        allowPackageLookup: false,
+      );
+
+      expect(controllerBinaryCmd, isNotNull);
+      expect(controllerBinaryCmd!.executable, '/home/user/.dart/bin/fdb-controller');
+      expect(controllerBinaryCmd.arguments.first, internalLogCollectorFlag);
+    });
   });
 }
 
@@ -330,6 +371,8 @@ String _wsUri(HttpServer server) => 'ws://${server.address.host}:${server.port}'
 String _packageConfigPath() => '${Directory.current.path}/.dart_tool/package_config.json';
 
 String _collectorEntrypointPath() => '${Directory.current.path}/bin/log_collector.dart';
+
+String _collectorLibraryPath() => '${Directory.current.path}/lib/src/controller/log_collector.dart';
 
 Future<void> _waitForFile(String path) async {
   final deadline = DateTime.now().add(const Duration(seconds: 5));

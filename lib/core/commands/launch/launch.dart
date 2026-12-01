@@ -14,6 +14,9 @@ import 'package:fdb/src/controller/fdb_controller.dart'
         ControllerUnavailable,
         controllerShutdownTimeout,
         getVmFromUri,
+        internalControllerFlag,
+        isDartVmExecutable,
+        isStandaloneFdbExecutable,
         sendControllerCommand;
 
 export 'package:fdb/core/commands/launch/launch_models.dart';
@@ -406,12 +409,29 @@ class ControllerLaunchCommand {
   final List<String> arguments;
 }
 
-ControllerLaunchCommand resolveControllerLaunch() {
-  final localController = _findLocalControllerEntrypoint();
-  if (localController != null) {
+ControllerLaunchCommand resolveControllerLaunch({
+  String? resolvedExecutable,
+  Uri? scriptUri,
+}) {
+  final executable = resolvedExecutable ?? Platform.resolvedExecutable;
+
+  if (isDartVmExecutable(executable)) {
+    final localController = _findLocalControllerEntrypoint(
+      scriptUri: scriptUri ?? Platform.script,
+    );
+    if (localController != null) {
+      return ControllerLaunchCommand(
+        executable,
+        [localController],
+      );
+    }
+    return const ControllerLaunchCommand('fdb-controller', []);
+  }
+
+  if (isStandaloneFdbExecutable(executable)) {
     return ControllerLaunchCommand(
-      Platform.resolvedExecutable,
-      [localController],
+      executable,
+      const [internalControllerFlag],
     );
   }
 
@@ -459,8 +479,12 @@ String? _progressFromLogLine(String line) {
   return null;
 }
 
-String? _findLocalControllerEntrypoint() {
-  final scriptDir = Directory.fromUri(Platform.script).parent;
+String? _findLocalControllerEntrypoint({required Uri scriptUri}) {
+  if (!scriptUri.isScheme('file')) {
+    return null;
+  }
+
+  final scriptDir = Directory.fromUri(scriptUri).parent;
   final packageRoot = scriptDir.parent;
   final controller = File('${packageRoot.path}/bin/controller.dart');
   final pubspec = File('${packageRoot.path}/pubspec.yaml');

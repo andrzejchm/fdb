@@ -6,6 +6,7 @@ import 'package:fdb/core/app_died_exception.dart';
 import 'package:fdb/core/commands/launch/launch.dart';
 import 'package:fdb/core/commands/logs/logs.dart';
 import 'package:fdb/core/process_utils.dart';
+import 'package:fdb/src/controller/internal_entrypoints.dart';
 import 'package:fdb/src/controller/session.dart';
 import 'package:test/test.dart';
 
@@ -256,6 +257,46 @@ void main() {
           '--verbose',
         ],
       );
+    });
+
+    test('resolveControllerLaunch uses local bin/controller.dart when running under dart VM in repo', () {
+      final repoRoot = Directory.current.absolute.path;
+      final command = resolveControllerLaunch(
+        resolvedExecutable: '/opt/dart-sdk/bin/dart',
+        scriptUri: Uri.file('$repoRoot/bin/fdb.dart'),
+      );
+
+      expect(command.executable, '/opt/dart-sdk/bin/dart');
+      expect(command.arguments, ['$repoRoot/bin/controller.dart']);
+    });
+
+    test('resolveControllerLaunch re-invokes standalone AOT executable with internal controller flag', () {
+      final repoRoot = Directory.current.absolute.path;
+      // Even when the compiled binary sits inside a repo checkout, it must not
+      // pass a .dart source path to a standalone AOT binary.
+      final inRepoBinary = resolveControllerLaunch(
+        resolvedExecutable: '$repoRoot/bin/fdb',
+        scriptUri: Uri.file('$repoRoot/bin/fdb'),
+      );
+      expect(inRepoBinary.executable, '$repoRoot/bin/fdb');
+      expect(inRepoBinary.arguments, [internalControllerFlag]);
+
+      final installedBinary = resolveControllerLaunch(
+        resolvedExecutable: '/home/user/.dart/bin/fdb',
+        scriptUri: Uri.file('/home/user/.dart/bin/fdb'),
+      );
+      expect(installedBinary.executable, '/home/user/.dart/bin/fdb');
+      expect(installedBinary.arguments, [internalControllerFlag]);
+    });
+
+    test('resolveControllerLaunch falls back to fdb-controller when running under dart VM outside repo', () {
+      final command = resolveControllerLaunch(
+        resolvedExecutable: '/opt/dart-sdk/bin/dart',
+        scriptUri: Uri.parse('data:application/dart;charset=utf-8,void%20main()%20%7B%7D'),
+      );
+
+      expect(command.executable, 'fdb-controller');
+      expect(command.arguments, isEmpty);
     });
 
     test('writeAppIdFromProjectForLaunch skips ambiguous app ids when platform hint is unavailable', () async {

@@ -1,10 +1,16 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:fdb/src/controller/session.dart';
+import 'package:fdb/src/controller/internal_entrypoints.dart';
 import 'package:fdb/src/controller/process_utils.dart';
+import 'package:fdb/src/controller/session.dart';
 
 typedef ControllerLogSink = void Function(String line);
+
+typedef LogCollectorLaunchCommand = ({
+  String executable,
+  List<String> arguments,
+});
 
 class LogCollectorManager {
   LogCollectorManager({required ControllerLogSink logWarning}) : _logWarning = logWarning;
@@ -22,8 +28,12 @@ class LogCollectorManager {
       return;
     }
 
-    final collectorEntrypoint = await _resolveEntrypoint();
-    if (collectorEntrypoint == null) {
+    final launchCommand = await resolveLaunchCommand(
+      wsUri,
+      logPath: logFile,
+      pidPath: logCollectorPidFile,
+    );
+    if (launchCommand == null) {
       _logWarning(
         'WARNING: Log collector entrypoint not found; developer.log() events may be missing',
       );
@@ -33,13 +43,8 @@ class LogCollectorManager {
     await stop();
     try {
       final process = await Process.start(
-        Platform.resolvedExecutable,
-        [
-          collectorEntrypoint,
-          wsUri,
-          logFile,
-          logCollectorPidFile,
-        ],
+        launchCommand.executable,
+        launchCommand.arguments,
         mode: ProcessStartMode.detached,
       );
       _pid = process.pid;
@@ -72,29 +77,82 @@ class LogCollectorManager {
     }
   }
 
-  Future<String?> _resolveEntrypoint() async {
-    const relativePath = 'bin/log_collector.dart';
-    final packageUri = Uri.parse('package:fdb/constants.dart');
-    final resolved = await Isolate.resolvePackageUri(packageUri);
-    if (resolved != null) {
-      var current = File.fromUri(resolved).parent;
-      while (true) {
-        final candidate = File('${current.path}/$relativePath');
-        if (candidate.existsSync()) {
-          return candidate.path;
-        }
-        if (current.parent.path == current.path) {
-          break;
-        }
-        current = current.parent;
-      }
+  /// Resolves how to launch the detached log collector for the current runtime.
+  ///
+  /// When running inside a standalone AOT executable (`fdb` or `fdb-controller`
+  /// installed via `dart install` / `dart run fdb@`), re-invokes
+  /// [resolvedExecutable] with [internalLogCollectorFlag]. When running under
+  /// the Dart VM, resolves `bin/log_collector.dart` on disk.
+  Future<LogCollectorLaunchCommand?> resolveLaunchCommand(
+    String wsUri, {
+    required String logPath,
+    required String pidPath,
+    String? resolvedExecutable,
+    Uri? scriptUri,
+    bool allowPackageLookup = true,
+  }) async {
+    final executable = resolvedExecutable ?? Platform.resolvedExecutable;
+
+    if (isStandaloneFdbExecutable(executable)) {
+      return (
+        executable: executable,
+        arguments: [internalLogCollectorFlag, wsUri, logPath, pidPath],
+      );
     }
 
-    final scriptDir = Directory.fromUri(Platform.script).parent;
-    final packageRoot = scriptDir.parent;
-    final fallback = File('${packageRoot.path}/$relativePath');
-    if (fallback.existsSync()) {
-      return fallback.path;
+    if (!isDartVmExecutable(executable)) {
+      return null;
+    }
+
+    final collectorEntrypoint = await _resolveEntrypoint(
+      scriptUri: scriptUri ?? Platform.script,
+      allowPackageLookup: allowPackageLookup,
+    );
+    if (collectorEntrypoint == null) {
+      return null;
+    }
+
+    return (
+      executable: executable,
+      arguments: [collectorEntrypoint, wsUri, logPath, pidPath],
+    );
+  }
+
+  Future<String?> _resolveEntrypoint({
+    required Uri scriptUri,
+    required bool allowPackageLookup,
+  }) async {
+    const relativePath = 'bin/log_collector.dart';
+
+    if (allowPackageLookup) {
+      try {
+        final packageUri = Uri.parse('package:fdb/constants.dart');
+        final resolved = await Isolate.resolvePackageUri(packageUri);
+        if (resolved != null && resolved.isScheme('file')) {
+          var current = File.fromUri(resolved).parent;
+          while (true) {
+            final candidate = File('${current.path}/$relativePath');
+            if (candidate.existsSync()) {
+              return candidate.path;
+            }
+            if (current.parent.path == current.path) {
+              break;
+            }
+            current = current.parent;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (scriptUri.isScheme('file')) {
+      try {
+        final scriptDir = Directory.fromUri(scriptUri).parent;
+        final packageRoot = scriptDir.parent;
+        final fallback = File('${packageRoot.path}/$relativePath');
+        if (fallback.existsSync()) {
+          return fallback.path;
+        }
+      } catch (_) {}
     }
 
     return null;

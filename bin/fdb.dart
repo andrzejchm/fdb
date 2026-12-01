@@ -5,6 +5,7 @@ import 'package:fdb/cli/adapters/launch_cli.dart';
 import 'package:fdb/cli/binstub_sdk_check_cli.dart';
 import 'package:fdb/cli/cli_command.dart';
 import 'package:fdb/cli/command_dispatch.dart';
+import 'package:fdb/cli/internal_entrypoints_cli.dart';
 import 'package:fdb/constants.dart';
 import 'package:fdb/core/app_died_exception.dart';
 
@@ -106,6 +107,7 @@ Global options:
 ''';
 
 Future<void> main(List<String> args) async {
+  await runInternalEntrypointIfRequested(args);
   runBinstubSdkCheckCli();
 
   if (args.isEmpty) {
