@@ -287,6 +287,43 @@ void main() {
       );
       expect(installedBinary.executable, '/home/user/.dart/bin/fdb');
       expect(installedBinary.arguments, [internalControllerFlag]);
+
+      final windowsBinary = resolveControllerLaunch(
+        resolvedExecutable: '/opt/tools/FDB.exe',
+        scriptUri: Uri.file('/opt/tools/FDB.exe'),
+      );
+      expect(windowsBinary.executable, '/opt/tools/FDB.exe');
+      expect(windowsBinary.arguments, [internalControllerFlag]);
+
+      final controllerBinary = resolveControllerLaunch(
+        resolvedExecutable: '/home/user/.dart/bin/fdb-controller',
+        scriptUri: Uri.file('/home/user/.dart/bin/fdb-controller'),
+      );
+      expect(controllerBinary.executable, '/home/user/.dart/bin/fdb-controller');
+      expect(controllerBinary.arguments, [internalControllerFlag]);
+    });
+
+    test('resolveControllerLaunch falls back to fdb-controller on PATH for unknown executables', () {
+      for (final executable in ['/usr/local/bin/my-tool', '/opt/dart-sdk/bin/dartaotruntime']) {
+        final command = resolveControllerLaunch(
+          resolvedExecutable: executable,
+          scriptUri: Uri.file(executable),
+        );
+        expect(command.executable, 'fdb-controller', reason: executable);
+        expect(command.arguments, isEmpty, reason: executable);
+      }
+    });
+
+    test('isStandaloneFdbExecutable only accepts fdb and fdb-controller binaries', () {
+      expect(isStandaloneFdbExecutable('/home/user/.dart/bin/fdb'), isTrue);
+      expect(isStandaloneFdbExecutable('/home/user/.dart/bin/fdb-controller'), isTrue);
+      expect(isStandaloneFdbExecutable('/opt/tools/fdb.exe'), isTrue);
+      expect(isStandaloneFdbExecutable('/opt/tools/FDB-Controller.EXE'), isTrue);
+      expect(isStandaloneFdbExecutable('/usr/local/bin/my-tool'), isFalse);
+      expect(isStandaloneFdbExecutable('/usr/local/bin/fdb-helper'), isFalse);
+      expect(isStandaloneFdbExecutable('/opt/dart-sdk/bin/dart'), isFalse);
+      expect(isStandaloneFdbExecutable('/opt/dart-sdk/bin/dartaotruntime'), isFalse);
+      expect(isStandaloneFdbExecutable(''), isFalse);
     });
 
     test('resolveControllerLaunch falls back to fdb-controller when running under dart VM outside repo', () {

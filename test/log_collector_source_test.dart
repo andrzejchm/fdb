@@ -295,6 +295,34 @@ Future<void> main(List<String> args) => runLogCollector(args);
       expect(controllerBinaryCmd, isNotNull);
       expect(controllerBinaryCmd!.executable, '/home/user/.dart/bin/fdb-controller');
       expect(controllerBinaryCmd.arguments.first, internalLogCollectorFlag);
+
+      final windowsBinaryCmd = await manager.resolveLaunchCommand(
+        'ws://127.0.0.1:8181/ws',
+        logPath: '/tmp/.fdb/logs.txt',
+        pidPath: '/tmp/.fdb/log_collector.pid',
+        resolvedExecutable: '/opt/tools/fdb.exe',
+        scriptUri: Uri.file('/opt/tools/fdb.exe'),
+        allowPackageLookup: false,
+      );
+
+      expect(windowsBinaryCmd, isNotNull);
+      expect(windowsBinaryCmd!.executable, '/opt/tools/fdb.exe');
+      expect(windowsBinaryCmd.arguments.first, internalLogCollectorFlag);
+    });
+
+    test('resolveLaunchCommand returns null for unknown non-Dart executables', () async {
+      final manager = LogCollectorManager(logWarning: (_) {});
+
+      final command = await manager.resolveLaunchCommand(
+        'ws://127.0.0.1:8181/ws',
+        logPath: '/tmp/.fdb/logs.txt',
+        pidPath: '/tmp/.fdb/log_collector.pid',
+        resolvedExecutable: '/usr/local/bin/my-tool',
+        scriptUri: Uri.file('/usr/local/bin/my-tool'),
+        allowPackageLookup: false,
+      );
+
+      expect(command, isNull);
     });
   });
 }

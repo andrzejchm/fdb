@@ -17,9 +17,11 @@ bool isDartVmExecutable(String executablePath) {
 }
 
 /// True when [executablePath] is a compiled `fdb` / `fdb-controller` standalone
-/// binary rather than a Dart SDK runtime (`dart`, `dartvm`, `dartaotruntime`).
+/// binary (optionally with an extension such as `.exe`). Any other executable,
+/// including Dart SDK runtimes and unrelated binaries embedding fdb core, is
+/// not re-invoked with the internal entrypoint flags.
 bool isStandaloneFdbExecutable(String executablePath) {
   if (executablePath.isEmpty) return false;
   final name = path.basenameWithoutExtension(executablePath).toLowerCase();
-  return name != 'dart' && name != 'dartvm' && name != 'dartaotruntime';
+  return name == 'fdb' || name == 'fdb-controller';
 }
