@@ -5382,6 +5382,11 @@ tasks:
   # ---------------------------------------------------------------------------
   # Code quality — individual steps
   # ---------------------------------------------------------------------------
+  skill:bundle:
+    desc: "Regenerate lib/core/commands/skill/bundled_skills.dart from lib/skill/*.md"
+    cmds:
+      - dart run bin/generate_bundled_skills.dart
+
   format:
     desc: "Format code in fdb and fdb_helper"
     cmds:
